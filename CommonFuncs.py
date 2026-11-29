@@ -67,57 +67,33 @@ def sawtoothGen(bF: float, Fs: int = 44100) -> tuple[np.ndarray, np.ndarray]:
     
     return data, time_axis
 
-#for pydocs
 newData = np.ndarray
-def ADSRGen(data: np.ndarray, ADSR, toneState: int, Fs: int = 44100)-> list[int]:
-    """Applies a ADSR to the signal
+def ADSRGen(data, ADSR, Fs=44100, toneState=None):
+  data_1d = np.asarray(data, dtype=np.float64).ravel()
+  n = len(data_1d)
+  if n == 0:
+    return data_1d
 
-    Args:
-        data (list[int]): Input signal
-        ADSR (_type_): The ADSR profile
-        toneState (int): idk
-        Fs (int, optional): Sampling frequency. Defaults to 44100.
+  atk_len = int(round(n * ADSR[0]))
+  dec_len = int(round(n * ADSR[1]))
+  sus_len = int(round(n * ADSR[2]))
+  rel_len = max(0, n - atk_len - dec_len - sus_len)
 
-    Returns:
-        list[int]: Output signal
-    """  
-    ##the ADSR filter is essentially multiplying our audio with different impulse responses.
-    
-    ###ATTACK###
-    #attack is passed as a value between 0 and 1. I've implemented the attack part as follows:
-    if toneState == 0:
-        return np.zeros(Fs)
-    if toneState == 1: #start of playing; do attack mult.
-        
-        atkTime = int(Fs*ADSR[0])
-        decTime = int((Fs-atkTime)*ADSR[1]) #we only ramp down in the remainder of the signal; so if attack and decay are both at 1.0,
-        #we effectively ignore the decay (since we have to ramp up for the entire signal!)
-        attack = np.linspace(0,1,atkTime)
-        #after we have the attack ramp, we ramp down from peak to sustain level
-        #in the decay time.
-        decayRamp = np.linspace(1,ADSR[2],decTime)
-        atkDec = np.concatenate((attack,decayRamp))
-        susRamp = np.full((Fs-len(atkDec)),[ADSR[2]])
-        
-        
-        atkDecSus = np.concatenate((atkDec,susRamp))
-        data = data*atkDecSus
-    
-    elif toneState == (2 or 3):
-        ##if state is 2, we are in the default "play at sustain level".
-        #we dont actually need to handle the exact size of the audio
-        #(2 ^16 / 2 - 1 for 16 bit) since our data until dataPrettify is 
-        #normalized between 0 and 1.
-        susRamp = np.full(Fs,[ADSR[2]])
-        data = data * susRamp
-    
-    elif toneState == 4:
-        relTime = int(Fs*ADSR[3])
-        relRamp = np.linspace(ADSR[2],0,relTime)
-        relRamp = np.concatenate((relRamp,np.zeros(Fs-len(relRamp))))
-        data = relRamp* data
-    
-    return data
+  sustain_level = ADSR[2]
+  attack_ramp = np.linspace(0.0, 1.0, atk_len, dtype=np.float64)
+  decay_ramp = np.linspace(1.0, sustain_level, dec_len, dtype=np.float64)
+  sustain_ramp = np.full(sus_len, sustain_level, dtype=np.float64)
+  release_ramp = np.linspace(sustain_level, 0.0, rel_len, dtype=np.float64)
+
+  mask = np.concatenate([attack_ramp, decay_ramp, sustain_ramp, release_ramp])
+
+  # Match exact length n in case rounding differs by 1 sample
+  if len(mask) < n:
+    mask = np.pad(mask, (0, n - len(mask)), constant_values=0.0)
+  elif len(mask) > n:
+    mask = mask[:n]
+
+  return data_1d * mask
 
 #for pydocs
 fourierData = np.ndarray

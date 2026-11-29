@@ -26,7 +26,7 @@ def build_tone_map(start_octave: int = 2, end_octave: int = 8, a4_hz: float = 44
 toneMap = build_tone_map() 
     
     
-def audioGeneration(loop=True, chords=[],chordLengths=[], intervals=[]):
+def audioGeneration(loop=30, chords=[],chordLengths=[], intervals=[]):
     #first ensure equal chords and chordlengths count.
     if(len(chords)>len(chordLengths)):
         print("not enough defined lengths, assuming half a second each.")
@@ -69,20 +69,33 @@ def audioGeneration(loop=True, chords=[],chordLengths=[], intervals=[]):
             
             match (chords[i][(k*2+1)]):
                 case 1:
-                    temp, _ = (CF.sineGen(toneMap[chords[i][(k*2)]]))                       
+                    temp, _ = (CF.sineGen(toneMap[chords[i][(k*2)]]))    
+                    temp = temp / (len(chords[i])/2)                   
                 case 2:
-                    temp, _ = (CF.squareGen(toneMap[chords[i][(k*2)]]))                         
+                    temp, _ = (CF.squareGen(toneMap[chords[i][(k*2)]]))          
+                    temp = temp / (len(chords[i])/2)                   
+                                   
                 case 3:
                     temp, _ = (CF.triangleGen(toneMap[chords[i][(k*2)]]))
+                    temp = temp / (len(chords[i])/2)                   
+                    
                 case 4:
                     temp, _ = (CF.sawtoothGen(toneMap[chords[i][(k*2)]]))
+                    temp = temp / (len(chords[i])/2)                   
+                    
             tones += temp
             
             
-        ###todo:     
+            ##filtering on audio - hardcoded for now, but can be changed.
+        tones = CF.ADSRGen(tones,[0.5,0.0,0.3,0.2],44100)
+        fourier_tones, tones_bin = CF.fourierHandle(tones)
+        fourier_tones = CF.filtering(fourier_tones,tones_bin,"low",order=10,cutoff=5000)
+        _,time_tones = CF.backToTheFromTime(fourier_tones)
+        
+        ###todo:   
         
         #multiply with chord length.
-        chord_wave = np.asarray(np.tile(tones, chordLengths[i] if chordLengths[i]%1 == 0 else chordLengths[i]+1 ),dtype=np.float64).ravel()[:chordLengths[i]*44100]
+        chord_wave = np.asarray(np.tile(time_tones, chordLengths[i] if chordLengths[i]%1 == 0 else chordLengths[i]+1 ),dtype=np.float64).ravel()[:chordLengths[i]*44100]
         d = np.concatenate([d, chord_wave])
         #append spacing between chords.
         if(i != len(intervals)):
@@ -90,9 +103,17 @@ def audioGeneration(loop=True, chords=[],chordLengths=[], intervals=[]):
     totalTime = 0
     for i in range(len(chordLengths)):
         totalTime += chordLengths[i]
-    print(totalTime)
+    print(totalTime)   
+    
+    ###now loop until time needed is reached.
+    while(totalTime < loop):
+        d = np.concatenate([d,d])
+        totalTime += totalTime
+        
+    
+    if (totalTime > loop):
+        d = d[:loop*44100]
     
     t = np.arange(len(d))/44100
-    print("right after linspace:", len(t), totalTime)
     return t,d   
     
