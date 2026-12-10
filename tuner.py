@@ -97,12 +97,13 @@ def fundamental_freq_finder(frame, fs):
     #I will then use the find_peaks method from scipy to find a peak in the array. It returns the indexes of all the best peaks.
     
     peaks, _ = find_peaks(correlation_search)
+    if len(peaks) == 0:# silent frame, or no periodicity in the lag range
+        return None
     
     # The best peak (with the best correlation to the original signal) is then the index or lag, of the fundamental frequency
     # I find it by finding which peak (of the peaks found by find_peaks) is the highest. 
     
-    best_peak_index = np.argmax(correlation_search[peaks])
-    best_peak = peaks[best_peak_index]
+    best_peak = peaks[np.argmax(correlation_search[peaks])]
     
     #I will add the offset from splicing the array to min_lag:max_lag
     
@@ -125,7 +126,9 @@ def fundamental_freq_finder_full(data, fs):
     freq = []
     # As long as no overflow occurs, find the frequency for the next 4096 and add them to the found
     while (frame_index + 4096) < (len(data)):
-        freq.append(fundamental_freq_finder(data[frame_index:frame_index+4096],fs))
+        frame = fundamental_freq_finder(data[frame_index:frame_index+4096],fs)
+        if frame is not None:
+            freq.append(frame)
         frame_index += 4096
 
     # Since <4096 elements almost always arem't searched since it doesn't always line up. search these last elements
@@ -196,7 +199,7 @@ def compute_envelope(x, fs, silence_s=0.05):
     n0 = max(1, min(int(silence_s * fs), len(x) // 10))
     x = x - np.mean(x[:n0]) # remove DC offset
     env = np.abs(hilbert(x))
-    floor = np.mean(env[:n0])l
+    floor = np.mean(env[:n0])
     env = (env - floor) / (env.max() - floor)
     return np.clip(env, 0, 1)
 
@@ -249,5 +252,9 @@ def classify(path, db_path=DB_PATH):
         ((inst, d, f) for inst, (d, f) in best.items()),
         key=lambda t: t[1],
     )
+
+def analyseTimeframe(x, fs):
+    wavfile.write('soundanalysed.wav',fs,x)
+    return classify("soundanalysed.wav")
 
 
