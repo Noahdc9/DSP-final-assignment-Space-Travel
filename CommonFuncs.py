@@ -312,3 +312,41 @@ def plotSpectrograms(signals: list, titles: list, Fs: int = 44100, nperseg: int 
     axes[0].set_ylabel("frequency / Hz")
     fig.colorbar(mesh, ax=axes, label="power / dB")
     plt.show()
+
+def ramp(n: int) -> np.ndarray:
+    """Raised-cosine ramp from 0 to 1. Flip it with [::-1] (in blackout function) to go from 1 to 0.
+
+    Args:
+        n (int): Length of the ramp in samples.
+
+    Returns:
+        np.ndarray: The ramp.
+    """
+    return 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, n))
+
+def blackout(x: np.ndarray, Fs: int = 44100, start: float = 0.0, fadeOut: float = 1, dead: float = 2, fadeIn: float = 1) -> tuple[np.ndarray, np.ndarray]:
+    """Blackout: audio -> fade out -> dead (silence) -> fade in -> audio.
+
+    Args:
+        x (np.ndarray): Mono signal, e.g. the radio music or white noise.
+        Fs (int, default 44100): Sampling frequency.
+        start (float, default 0.0): Start of the fade out in seconds.
+        fadeOut (float, default 1): Length of the fade out in seconds.
+        dead (float, default 2): Length of the dead noise in seconds.
+        fadeIn (float, default 1): Length of the fade in in seconds.
+
+    Returns:
+        tuple[np.ndarray, np.ndarray]: data and time axis.
+    """
+    gain = np.concatenate([
+        ramp(int(fadeOut * Fs))[::-1], # fade out, 1 -> 0
+        np.zeros(int(dead * Fs)), # dead, no signal
+        ramp(int(fadeIn * Fs)), # fade in, 0 -> 1
+    ])
+    data = np.array(x, dtype=float) # copy, so we don't change the original
+    i = int(start * Fs)
+    j = min(i + len(gain), len(data)) # stop at the end of the signal
+    data[i:j] *= gain[:j - i]
+    time_axis = np.arange(len(data)) / Fs
+
+    return data, time_axis
