@@ -1,20 +1,18 @@
 #Imports
 import numpy as np
-import sympy as sp
-import matplotlib.pyplot as plt
-
-#For displaying and recording audio
-from IPython.display import Audio, display
-import sounddevice as sd
 
 #For signal processing
 from scipy.io import wavfile
-from scipy.signal import find_peaks, correlate, hilbert, butter, filtfilt
+from scipy.signal import find_peaks, correlate, hilbert
 
 
 #For reading all .wav files and build a dataset around it
 import json
 from pathlib import Path
+
+DB_PATH = Path("instrument_features.json")
+
+MATCH_FEATURES = ["odd_even", "attack_time", "release_time"]
 
 notes = ["C0", "C#0","D0","D#0","E0","F0","F#0","G0","G#0","A0","A#0","B0",
          "C1", "C#1","D1","D#1","E1","F1","F#1","G1","G#1","A1","A#1","B1",
@@ -199,7 +197,7 @@ def compute_envelope(x, fs, silence_s=0.05):
     n0 = max(1, min(int(silence_s * fs), len(x) // 10))
     x = x - np.mean(x[:n0]) # remove DC offset
     env = np.abs(hilbert(x))
-    floor = np.mean(env[:n0])
+    floor = np.mean(env[:n0])l
     env = (env - floor) / (env.max() - floor)
     return np.clip(env, 0, 1)
 
@@ -218,3 +216,39 @@ def extract_features(path):
         "attack_time": float(attack_time(env, fs)),
         "release_time": float(release_time(env, fs)),
     }
+    
+
+
+def classify(path, db_path=DB_PATH):
+    """Rank instruments by distance to the stored feature vectors.
+
+    Features are z-scored using the table's mean/std so that seconds and
+    ratios carry comparable weight, then the nearest stored note per
+    instrument is found.
+    Returns a list of (instrument, distance, closest_file), best first.
+    """
+    records = json.loads(Path(db_path).read_text())
+    records = [r for r in records if all(np.isfinite(r[k]) for k in MATCH_FEATURES)]
+    if not records:
+        raise SystemExit("The lookup table has no usable entries.")
+
+    ref = np.array([[r[k] for k in MATCH_FEATURES] for r in records])
+    mean, std = ref.mean(axis=0), ref.std(axis=0)
+    std[std == 0] = 1.0  # avoid dividing by zero for constant features
+
+    feats = extract_features(path)
+    query = np.array([feats[k] for k in MATCH_FEATURES])
+
+    dist = np.linalg.norm((ref - mean) / std - (query - mean) / std, axis=1)
+
+    best = {}
+    for r, d in zip(records, dist):
+        if r["instrument"] not in best or d < best[r["instrument"]][0]:
+            best[r["instrument"]] = (d, r["file"])
+
+    return sorted(
+        ((inst, d, f) for inst, (d, f) in best.items()),
+        key=lambda t: t[1],
+    )
+
+
