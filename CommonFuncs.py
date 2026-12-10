@@ -270,7 +270,7 @@ def plotPoleZero(b: np.ndarray, a: np.ndarray) -> None:
     plt.xlabel("real part"); plt.ylabel("imaginary part")
     plt.show()
     print("largest pole magnitude:", np.max(np.abs(poles)))
-    
+
 def plotSpectrogram(x: np.ndarray, Fs: int = 44100, title: str = "", nperseg: int = 1024, f_max: float = 12000) -> None:
     """Spectrogram of x in dB (Hann window, 50 % overlap).
 
@@ -288,4 +288,27 @@ def plotSpectrogram(x: np.ndarray, Fs: int = 44100, title: str = "", nperseg: in
     plt.xlabel("time / s"); plt.ylabel("frequency / Hz")
     plt.title(title)
     plt.colorbar(label="power / dB")
+    plt.show()
+
+
+def plotSpectrograms(signals: list, titles: list, Fs: int = 44100, nperseg: int = 1024, f_max: float = 12000) -> None:
+    """Spectrograms of several signals next to each other, on the same dB scale (Hann window, 50 % overlap).
+
+    Args:
+        signals (list): Signals to plot.
+        titles (list): Title for each spectrogram.
+        Fs (int, optional): Sampling frequency. Defaults to 44100.
+        nperseg (int, optional): Samples per frame. Defaults to 1024 (about 43 Hz resolution and 23 ms frames at 44.1 kHz).
+        f_max (float, optional): Highest frequency shown in Hz. Defaults to 12000.
+    """
+    spectra = [signal.spectrogram(x, Fs, nperseg=nperseg, noverlap=nperseg // 2) for x in signals]
+    top = max(np.max(10 * np.log10(S + 1e-12)) for _, _, S in spectra)    # common colour scale for all panels
+    fig, axes = plt.subplots(1, len(signals), figsize=(5 * len(signals), 4), sharey=True, constrained_layout=True)
+    for ax, (f, t, S), title in zip(axes, spectra, titles):
+        mesh = ax.pcolormesh(t, f, 10 * np.log10(S + 1e-12), shading="gouraud", vmin=top - 80, vmax=top)
+        ax.set_ylim(0, f_max)
+        ax.set_xlabel("time / s")
+        ax.set_title(title)
+    axes[0].set_ylabel("frequency / Hz")
+    fig.colorbar(mesh, ax=axes, label="power / dB")
     plt.show()
