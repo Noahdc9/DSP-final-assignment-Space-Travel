@@ -24,7 +24,7 @@ def build_tone_map(start_octave: int = 2, end_octave: int = 8, a4_hz: float = 44
 toneMap = build_tone_map() 
     
     
-def audioGeneration(loop=30, chords=[],chordLengths=[], intervals=[], adsr=[], passType =[]):
+def audioGeneration(loop=30, chords=[], intervals=[], adsr=[], passType =[]):
     """
     Audiogenerator. Generates audio at a certain length, from given chords, intervals, and lengths.
     Also handles ADSR and filtering, based on inputs.
@@ -44,15 +44,24 @@ def audioGeneration(loop=30, chords=[],chordLengths=[], intervals=[], adsr=[], p
     while((len(passType)//2)<len(chords)):
         passType.append(passType[-1])
     #first ensure equal chords and chordlengths count.
-    
-    if(len(chords)>len(chordLengths)):
-        print("not enough defined lengths, assuming half a second each.")
-        for i in range(len(chords) - len(chordLengths)):
-            chordLengths.append(0.5)
-    if(len(chordLengths)>len(chords)):
-        print("too many chordlengths. truncating")
-        for i in range(len(chords)-len(chordLengths)):
-            chordLengths.pop()
+
+
+    chordLengths = []
+    if(len(chords)>len(adsr)):
+        print("not enough defined lengths, assuming pure sustain(half volume) for a second.")
+        for i in range(len(chords) - len(adsr)):
+            adsr.append([0,0,1,0])
+    if(len(adsr)>len(chords)):
+        for i in range(len(adsr)-len(chords)):
+            adsr.pop()
+
+    for i in range(len(chords)):
+        chordLengths.append( adsr[i][0] + adsr[i][1]+adsr[i][2] + adsr[i][3])
+
+#    if(len(chordLengths)>len(chords)):
+ #       print("too many chordlengths. truncating")
+  #      for i in range(len(chords)-len(chordLengths)):
+   #         chordLengths.pop()
     
     #second we ensure we have a common amount of chords to intervals.
     #count if intervals should be exactly (chords - 1).
@@ -71,6 +80,7 @@ def audioGeneration(loop=30, chords=[],chordLengths=[], intervals=[], adsr=[], p
     d = np.array([], dtype=np.float64)
     
     for i in range(len(chords)):
+        chordLengths[i] = adsr[i][0] + adsr[i][1]+adsr[i][2] + adsr[i][3]
         #if chord is poorly made...
         if len(chords)% 2 != 0:
             print("chord was uneven length, exiting...")
@@ -103,7 +113,12 @@ def audioGeneration(loop=30, chords=[],chordLengths=[], intervals=[], adsr=[], p
             tones += temp
             
             
+            
+        ##multiply to chord length
+        chord_wave = np.asarray(np.tile(tones, int(chordLengths[i]//1)),dtype=np.float64).ravel()[:int(chordLengths[i]*44100)]
             ##filtering on audio - hardcoded for now, but can be changed.
+        tones = chord_wave
+        time_tones = tones
         if(len(adsr[i]) > 0):
             tones = CF.ADSRGen(tones,adsr[i],44100)
             fourier_tones, tones_bin = CF.fourierHandle(tones)
@@ -114,11 +129,11 @@ def audioGeneration(loop=30, chords=[],chordLengths=[], intervals=[], adsr=[], p
                 fourier_tones = CF.filtering(fourier_tones,tones_bin,"low",order=10,cutoff=5000)
                 _,time_tones = CF.backToTheFromTime(fourier_tones)
         
-        ###todo:   
         
-        #multiply with chord length.
-        chord_wave = np.asarray(np.tile(time_tones, chordLengths[i] if chordLengths[i]%1 == 0 else chordLengths[i]+1 ),dtype=np.float64).ravel()[:chordLengths[i]*44100]
-        d = np.concatenate([d, chord_wave])
+        ###not anymore, done before ADSR and filter
+        # multiply with chord length.
+        #chord_wave = np.asarray(np.tile(time_tones, chordLengths[i] if chordLengths[i]%1 == 0 else chordLengths[i]+1 ),dtype=np.float64).ravel()[:chordLengths[i]*44100]
+        d = np.concatenate([d, time_tones])
         #append spacing between chords.
         if(i != len(intervals)):
             d = np.concatenate([d, (np.zeros(44100*intervals[i]))])

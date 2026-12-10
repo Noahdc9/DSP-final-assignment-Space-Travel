@@ -68,33 +68,36 @@ def sawtoothGen(bF: float, Fs: int = 44100) -> tuple[np.ndarray, np.ndarray]:
     return data, time_axis
 
 newData = np.ndarray
-def ADSRGen(data, ADSR, Fs=44100, toneState=None):
-  data_1d = np.asarray(data, dtype=np.float64).ravel()
-  n = len(data_1d)
-  if n == 0:
-    return data_1d
+def ADSRGen(data, ADSR, Fs=44100, toneState=None,atklevel=1,susLevel=0.5,):
+    data_1d = np.asarray(data, dtype=np.float64).ravel()
+    n = len(data_1d)
+    if n == 0:
+        return data_1d
 
-  atk_len = int(round(n * ADSR[0]))
-  dec_len = int(round(n * ADSR[1]))
-  sus_len = int(round(n * ADSR[2]))
-  rel_len = max(0, n - atk_len - dec_len - sus_len)
 
-  sustain_level = ADSR[2]
-  attack_ramp = np.linspace(0.0, 1.0, atk_len, dtype=np.float64)
-  decay_ramp = np.linspace(1.0, sustain_level, dec_len, dtype=np.float64)
-  sustain_ramp = np.full(sus_len, sustain_level, dtype=np.float64)
-  release_ramp = np.linspace(sustain_level, 0.0, rel_len, dtype=np.float64)
+  ##if we have actual values of adsr, we need to know the total time the filter is handling, and the total time of the chord.
+    envTime = ADSR[0]+ADSR[1]+ADSR[2]+ADSR[3]
+    envSamples = envTime*Fs
+    atk_len = int(round(envSamples * ADSR[0]))
+    dec_len = int(round(envSamples * ADSR[1]))
+    sus_len = int(round(envSamples * ADSR[2]))
+    rel_len = int(round(envSamples * ADSR[3]))
 
-  mask = np.concatenate([attack_ramp, decay_ramp, sustain_ramp, release_ramp])
+    attack_ramp = np.linspace(0.0, 1.0, atk_len, dtype=np.float64)
+    decay_ramp = np.linspace(1.0, susLevel, dec_len, dtype=np.float64)
+    sustain_ramp = np.full(sus_len, susLevel, dtype=np.float64)
+    release_ramp = np.linspace(susLevel, 0.0, rel_len, dtype=np.float64)
 
-  # Match exact length n in case rounding differs by 1 sample
-  if len(mask) < n:
-    mask = np.pad(mask, (0, n - len(mask)), constant_values=0.0)
-  elif len(mask) > n:
-    mask = mask[:n]
+    mask = np.concatenate([attack_ramp, decay_ramp, sustain_ramp, release_ramp])
 
-  return data_1d * mask
-
+    #if audio longer than mask, concat with zeros so release is actually release. 
+    if (len(mask)<n):
+        mask = np.concatenate([mask, np.zeros(n-len(mask))])
+    elif(len(mask)>n):
+        data_1d = np.concatenate([data_1d, np.zeros(len(mask)-len(data_1d))])
+        
+    return data_1d * mask
+      
 #for pydocs
 fourierData = np.ndarray
 frequencyBin = np.ndarray
