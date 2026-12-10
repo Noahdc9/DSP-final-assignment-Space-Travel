@@ -274,14 +274,21 @@ def plotPoleZero(b: np.ndarray, a: np.ndarray) -> None:
 def plotSpectrogram(x: np.ndarray, Fs: int = 44100, title: str = "", nperseg: int = 1024, f_max: float = 12000) -> None:
     """Spectrogram of x in dB (Hann window, 50 % overlap).
 
+    nperseg sets the trade-off between frequency and time resolution: frequency resolution is
+    Fs / nperseg and the frame length is nperseg / Fs. 1024 gives 43 Hz and 23 ms: fine enough
+    to see the 6-8 kHz band edges and the harmonics of the notes, and short enough to see
+    drop-outs. 4096 would give 11 Hz but 93 ms frames, so short drop-outs smear out.
+    The PSD uses 4096 instead, because the noise doesn't change over time, so only
+    frequency resolution matters there.
+
     Args:
         x (np.ndarray): Signal.
         Fs (int, optional): Sampling frequency. Defaults to 44100.
         title (str, optional): Plot title.
-        nperseg (int, optional): Samples per frame. Defaults to 1024 (about 43 Hz resolution and 23 ms frames at 44.1 kHz).
+        nperseg (int, optional): Samples per frame. Defaults to 1024.
         f_max (float, optional): Highest frequency shown in Hz. Defaults to 12000.
     """
-    f, t, S = signal.spectrogram(x, Fs, nperseg=nperseg, noverlap=nperseg // 2)
+    f, t, S = signal.spectrogram(x, Fs, window="hann", nperseg=nperseg, noverlap=nperseg // 2)
     S_db = 10 * np.log10(S + 1e-12)
     plt.pcolormesh(t, f, S_db, shading="gouraud", vmin=S_db.max() - 80, vmax=S_db.max())
     plt.ylim(0, f_max)
@@ -292,16 +299,18 @@ def plotSpectrogram(x: np.ndarray, Fs: int = 44100, title: str = "", nperseg: in
 
 
 def plotSpectrograms(signals: list, titles: list, Fs: int = 44100, nperseg: int = 1024, f_max: float = 12000) -> None:
-    """Spectrograms of several signals next to each other, on the same dB scale (Hann window, 50 % overlap).
+    """Spectrograms of several signals next to each other, on the same dB scale.
+
+    Same parameters as plotSpectrogram (Hann window, 50 % overlap, 1024 samples per frame).
 
     Args:
         signals (list): Signals to plot.
         titles (list): Title for each spectrogram.
         Fs (int, optional): Sampling frequency. Defaults to 44100.
-        nperseg (int, optional): Samples per frame. Defaults to 1024 (about 43 Hz resolution and 23 ms frames at 44.1 kHz).
+        nperseg (int, optional): Samples per frame. Defaults to 1024.
         f_max (float, optional): Highest frequency shown in Hz. Defaults to 12000.
     """
-    spectra = [signal.spectrogram(x, Fs, nperseg=nperseg, noverlap=nperseg // 2) for x in signals]
+    spectra = [signal.spectrogram(x, Fs, window="hann", nperseg=nperseg, noverlap=nperseg // 2) for x in signals]
     top = max(np.max(10 * np.log10(S + 1e-12)) for _, _, S in spectra)    # common colour scale for all panels
     fig, axes = plt.subplots(1, len(signals), figsize=(5 * len(signals), 4), sharey=True, constrained_layout=True)
     for ax, (f, t, S), title in zip(axes, spectra, titles):
