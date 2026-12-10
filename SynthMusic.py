@@ -1,6 +1,4 @@
 import numpy as np
-import pygame
-import pyaudio
 import sympy as sp
 import matplotlib.pyplot as plt
 from IPython.display import Audio, display
@@ -43,7 +41,7 @@ def audioGeneration(loop=30, chords=[],chordLengths=[], intervals=[], adsr=[], p
     ##if we dont pass enough adsr and filter types equivalent to the chords we want, then we pad them with the last entry.
     while(len(adsr) < len(chords)):
         adsr.append(adsr[-1])
-    while(len(passType//2)<len(chords)):
+    while((len(passType)//2)<len(chords)):
         passType.append(passType[-1])
     #first ensure equal chords and chordlengths count.
     
