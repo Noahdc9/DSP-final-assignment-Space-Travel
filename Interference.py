@@ -95,3 +95,11 @@ def removeInterference(x: np.ndarray, N: int = 201, Fs: int = 44100) -> np.ndarr
     """
     h = firBandStop(5000, 9000, N, Fs) # use 5 kHz and 9 kHz so the edges of the interference is removed, helps ALOT
     return signal.lfilter(h, 1, x)
+
+def gradual(x, ramp_time, Fs=44100):
+    """Ramp x up from 0 to full level over the first ramp_time seconds."""
+    n = int(ramp_time * Fs)
+    gain = np.ones(len(x))
+    gain[:n] = 10 ** (np.linspace(-60, 0, n) / 20) # from -60 dB up to 0 dB
+    return x * gain
+
