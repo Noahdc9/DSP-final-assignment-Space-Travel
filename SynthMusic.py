@@ -26,8 +26,27 @@ def build_tone_map(start_octave: int = 2, end_octave: int = 8, a4_hz: float = 44
 toneMap = build_tone_map() 
     
     
-def audioGeneration(loop=30, chords=[],chordLengths=[], intervals=[]):
+def audioGeneration(loop=30, chords=[],chordLengths=[], intervals=[], adsr=[], passType =[]):
+    """
+    Audiogenerator. Generates audio at a certain length, from given chords, intervals, and lengths.
+    Also handles ADSR and filtering, based on inputs.
+    
+    Args:
+        loop(int). how long the final audio to be generated has to be.
+        chords(list((str, int,str,int,...),(str,int,str,int,....))). what tones to play in each chord (str), and what tonegenerator (int from 1-4).
+        chordLengths(list(float)). How long to play each chord.
+        intervals(list(float)). How long to pause between chords.
+        adsr(list(float)). the parameters of ADSR.
+        passType(list(str,int)). the type of filter (low, high or both) and the cutoff frequency.
+    """
+    
+    ##if we dont pass enough adsr and filter types equivalent to the chords we want, then we pad them with the last entry.
+    while(len(adsr) < len(chords)):
+        adsr.append(adsr[-1])
+    while(len(passType//2)<len(chords)):
+        passType.append(passType[-1])
     #first ensure equal chords and chordlengths count.
+    
     if(len(chords)>len(chordLengths)):
         print("not enough defined lengths, assuming half a second each.")
         for i in range(len(chords) - len(chordLengths)):
@@ -87,10 +106,15 @@ def audioGeneration(loop=30, chords=[],chordLengths=[], intervals=[]):
             
             
             ##filtering on audio - hardcoded for now, but can be changed.
-        tones = CF.ADSRGen(tones,[0.5,0.0,0.3,0.2],44100)
-        fourier_tones, tones_bin = CF.fourierHandle(tones)
-        fourier_tones = CF.filtering(fourier_tones,tones_bin,"low",order=10,cutoff=5000)
-        _,time_tones = CF.backToTheFromTime(fourier_tones)
+        if(len(adsr[i]) > 0):
+            tones = CF.ADSRGen(tones,adsr[i],44100)
+            fourier_tones, tones_bin = CF.fourierHandle(tones)
+            if(passType[i*2] in ["low","high","both"] and (20000 > passType[i*2+1] > 10)): ##ensure it is a valid string and a valid pass (between 20k and 10hz...)
+                fourier_tones = CF.filtering(fourier_tones,tones_bin,passType[i*2],order=2,cutoff=passType[i*2+1])
+                _,time_tones = CF.backToTheFromTime(fourier_tones)
+            else:
+                fourier_tones = CF.filtering(fourier_tones,tones_bin,"low",order=10,cutoff=5000)
+                _,time_tones = CF.backToTheFromTime(fourier_tones)
         
         ###todo:   
         

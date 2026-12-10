@@ -158,8 +158,11 @@ def filtering(data: np.ndarray, freq: np.ndarray, type: str,order: int, cutoff: 
         filteredData = data * filterMask
         
     elif type == 'high':
-        filterMask = 1.0 / np.sqrt(1.0 + (cutoff / freq) ** (2 * order))
+        filterMask = np.zeros_like(freq, dtype=float)
+        mask = freq != 0
+        filterMask[mask] = 1.0 / np.sqrt(1.0 + (cutoff / freq[mask]) ** (2 * order))
         filteredData = data * filterMask
+        
     elif type == 'both':
         lowMask = 1.0 / np.sqrt(1.0 + (freq / upperCutoff) ** (2 * order))
         highMask = 1.0 / np.sqrt(1.0 + (cutoff / freq) ** (2 * order))
