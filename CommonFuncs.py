@@ -76,12 +76,11 @@ def ADSRGen(data, ADSR, Fs=44100, toneState=None,atklevel=1,susLevel=0.5,):
 
 
   ##if we have actual values of adsr, we need to know the total time the filter is handling, and the total time of the chord.
-    envTime = ADSR[0]+ADSR[1]+ADSR[2]+ADSR[3]
-    envSamples = envTime*Fs
-    atk_len = int(round(envSamples * ADSR[0]))
-    dec_len = int(round(envSamples * ADSR[1]))
-    sus_len = int(round(envSamples * ADSR[2]))
-    rel_len = int(round(envSamples * ADSR[3]))
+
+    atk_len = int(round(Fs * ADSR[0]))
+    dec_len = int(round(Fs * ADSR[1]))
+    sus_len = int(round(Fs * ADSR[2]))
+    rel_len = int(round(Fs * ADSR[3]))
 
     attack_ramp = np.linspace(0.0, 1.0, atk_len, dtype=np.float64)
     decay_ramp = np.linspace(1.0, susLevel, dec_len, dtype=np.float64)
@@ -90,12 +89,7 @@ def ADSRGen(data, ADSR, Fs=44100, toneState=None,atklevel=1,susLevel=0.5,):
 
     mask = np.concatenate([attack_ramp, decay_ramp, sustain_ramp, release_ramp])
 
-    #if audio longer than mask, concat with zeros so release is actually release. 
-    if (len(mask)<n):
-        mask = np.concatenate([mask, np.zeros(n-len(mask))])
-    elif(len(mask)>n):
-        data_1d = np.concatenate([data_1d, np.zeros(len(mask)-len(data_1d))])
-        
+    mask = mask[:n] if len(mask) >= n else np.concatenate([mask, np.zeros(n - len(mask))])
     return data_1d * mask
       
 #for pydocs

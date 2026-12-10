@@ -39,8 +39,8 @@ def audioGeneration(loop=30, chords=[], intervals=[], adsr=[], passType =[]):
     """
     
     ##if we dont pass enough adsr and filter types equivalent to the chords we want, then we pad them with the last entry.
-    while(len(adsr) < len(chords)):
-        adsr.append(adsr[-1])
+#    while(len(adsr) < len(chords)):
+#        adsr.append(adsr[-1])
     while((len(passType)//2)<len(chords)):
         passType.append(passType[-1])
     #first ensure equal chords and chordlengths count.
@@ -50,7 +50,7 @@ def audioGeneration(loop=30, chords=[], intervals=[], adsr=[], passType =[]):
     if(len(chords)>len(adsr)):
         print("not enough defined lengths, assuming pure sustain(half volume) for a second.")
         for i in range(len(chords) - len(adsr)):
-            adsr.append([0,0,1,0])
+            adsr.append([0.05,0.1,0.85,0.2])
     if(len(adsr)>len(chords)):
         for i in range(len(adsr)-len(chords)):
             adsr.pop()
@@ -58,11 +58,6 @@ def audioGeneration(loop=30, chords=[], intervals=[], adsr=[], passType =[]):
     for i in range(len(chords)):
         chordLengths.append( adsr[i][0] + adsr[i][1]+adsr[i][2] + adsr[i][3])
 
-#    if(len(chordLengths)>len(chords)):
- #       print("too many chordlengths. truncating")
-  #      for i in range(len(chords)-len(chordLengths)):
-   #         chordLengths.pop()
-    
     #second we ensure we have a common amount of chords to intervals.
     #count if intervals should be exactly (chords - 1).
     if(len(chords)> (len(intervals)+1)):
@@ -87,7 +82,7 @@ def audioGeneration(loop=30, chords=[], intervals=[], adsr=[], passType =[]):
             return -1,-1
         
         
-        tones = CF.sineGen(0,44100)  
+        tones,_ = CF.sineGen(0,44100)  
         for k in range(len(chords[i])//2):
             #make a list of the tones
             
@@ -96,18 +91,18 @@ def audioGeneration(loop=30, chords=[], intervals=[], adsr=[], passType =[]):
             
             match (chords[i][(k*2+1)]):
                 case 1:
-                    temp, _ = (CF.sineGen(toneMap[chords[i][(k*2)]]))    
+                    temp, _ = (CF.sineGen(round(toneMap[chords[i][(k*2)]])))    
                     temp = temp / (len(chords[i])/2)                   
                 case 2:
-                    temp, _ = (CF.squareGen(toneMap[chords[i][(k*2)]]))          
+                    temp, _ = (CF.squareGen(round(toneMap[chords[i][(k*2)]])))         
                     temp = temp / (len(chords[i])/2)                   
                                    
                 case 3:
-                    temp, _ = (CF.triangleGen(toneMap[chords[i][(k*2)]]))
+                    temp, _ = (CF.triangleGen(round(toneMap[chords[i][(k*2)]])))
                     temp = temp / (len(chords[i])/2)                   
                     
                 case 4:
-                    temp, _ = (CF.sawtoothGen(toneMap[chords[i][(k*2)]]))
+                    temp, _ = (CF.sawtoothGen(round(toneMap[chords[i][(k*2)]])))
                     temp = temp / (len(chords[i])/2)                   
                     
             tones += temp
@@ -139,18 +134,13 @@ def audioGeneration(loop=30, chords=[], intervals=[], adsr=[], passType =[]):
             d = np.concatenate([d, (np.zeros(44100*intervals[i]))])
     totalTime = 0
     for i in range(len(chordLengths)):
-        totalTime += chordLengths[i]
+        totalTime += chordLengths[i] + (intervals[i] if len(intervals) > i else 0)
     print(totalTime)   
     
-    ###now loop until time needed is reached.
-    while(totalTime < loop):
-        d = np.concatenate([d,d])
-        totalTime += totalTime
-        
-    
-    if (totalTime > loop):
-        d = d[:loop*44100]
-    
-    t = np.arange(len(d))/44100
-    return t,d   
+    target = int(loop * 44100)
+    d = np.tile(d, int(np.ceil(target / len(d))))[:target]
+    t = np.arange(len(d)) / 44100
+    print(np.isnan(d).any(), len(d)/44100)
+    print(i, len(time_tones)/44100, np.isnan(time_tones).any(), np.abs(time_tones).max())
+    return t, d 
     
