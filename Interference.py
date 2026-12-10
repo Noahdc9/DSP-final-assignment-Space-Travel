@@ -25,12 +25,19 @@ def whiteNoise(duration: float, Fs: int = 44100, seed: int = 0) -> tuple[np.ndar
 
     return data, time_axis
 
-def prewarp(f, Fs=44100):
+def prewarp(f: float, Fs: int = 44100) -> float:
     """Pre-warp a digital frequency f (Hz) to the analog frequency (rad/s) used before the bilinear transform.
 
     The bilinear transform maps the whole analog frequency axis into 0 to Fs/2, so frequencies get
     shifted down, more the closer they are to Fs/2. Designing the analog filter at
     w_a = (2/T) * tan(w_d * T / 2) puts the edges back at the right digital frequency.
+
+    Args:
+        f (float): Digital frequency in Hz.
+        Fs (int, default 44100): Sampling frequency.
+
+    Returns:
+        float: Pre-warped analog frequency in rad/s.
     """
     T = 1 / Fs
     return (2 / T) * np.tan(2 * np.pi * f * T / 2)
@@ -131,27 +138,50 @@ def removeInterference(x: np.ndarray, N: int = 201, Fs: int = 44100) -> np.ndarr
     Returns:
         np.ndarray: The filtered signal.
     """
-    h = firBandStop(5000, 9000, N, Fs) # use 5 kHz and 9 kHz so the edges of the interference is removed, helps ALOT
+    h = firBandStop(5000, 9000, N, Fs) # 1 kHz wider on each side to also remove the edges
     return signal.lfilter(h, 1, x)
 
 def reduction(before: np.ndarray, after: np.ndarray) -> float:
-    """How much lower the power of after is than before, in dB."""
+    """How much lower the power of after is than before, in dB.
+
+    Args:
+        before (np.ndarray): Signal before filtering (the interference alone).
+        after (np.ndarray): The same signal after filtering.
+
+    Returns:
+        float: Reduction in dB.
+    """
     return 10 * np.log10(np.mean(before**2) / np.mean(after**2))
 
-def gradual(x, ramp_time, Fs=44100):
+def gradual(x: np.ndarray, ramp_time: float, Fs: int = 44100) -> np.ndarray:
     """Ramp x up from -60 dB to full level over the first ramp_time seconds.
 
     The ramp is linear in dB, so the level rises by the same number of dB every second.
     A linear ramp in amplitude would already be at -6 dB halfway, so most of the
     change would happen right at the start.
+
+    Args:
+        x (np.ndarray): Signal to ramp in, e.g. the interference.
+        ramp_time (float): Length of the ramp in seconds.
+        Fs (int, default 44100): Sampling frequency.
+
+    Returns:
+        np.ndarray: The ramped signal.
     """
     n = int(ramp_time * Fs)
     gain = np.ones(len(x))
     gain[:n] = 10 ** (np.linspace(-60, 0, n) / 20) # from -60 dB up to 0 dB
     return x * gain
 
-def showPrewarping(f_low=6000, f_high=8000, order=4, Fs=44100):
-    """Print the pre-warped edges and the gain at the edges with and without pre-warping."""
+def showPrewarping(f_low: float = 6000, f_high: float = 8000, order: int = 4, Fs: int = 44100) -> None:
+    """Print the pre-warped edges and the gain at the edges with and without pre-warping.
+
+    Args:
+        f_low (float, default 6000): Lower band edge in Hz.
+        f_high (float, default 8000): Upper band edge in Hz.
+        order (int, default 4): Butterworth order.
+        Fs (int, default 44100): Sampling frequency.
+    """
     for fx in [f_low, f_high]:
         w_d = 2 * np.pi * fx
         w_a = prewarp(fx, Fs)
