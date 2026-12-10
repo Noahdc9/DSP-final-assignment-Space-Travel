@@ -1,4 +1,6 @@
 import numpy as np
+import matplotlib.pyplot as plt
+import scipy.signal as signal
 #default case for our project.
 
 #for pydocs
@@ -231,3 +233,40 @@ def backToTheFromTime(fourierData)-> tuple[time_axis,data]:
     out = np.fft.irfft(fourierData)
     t = np.linspace(0,1,len(out))
     return t,out
+
+
+## interference stuff
+
+def plotPSD(signals: list, labels: list, Fs: int = 44100, nperseg: int = 4096) -> None:
+    """Plots the Welch PSD of one or more signals in the same figure.
+
+    Args:
+        signals (list): Signals to plot, e.g. [noise, bp].
+        labels (list): Legend label for each signal.
+        Fs (int, optional): Sampling frequency. Defaults to 44100.
+        nperseg (int, optional): Samples per Welch segment. Defaults to 4096 (about 11 Hz resolution at 44.1 kHz).
+    """
+    for x, label in zip(signals, labels):
+        f, P = signal.welch(x, Fs, nperseg=nperseg)
+        plt.plot(f, 10 * np.log10(P), label=label)
+    plt.xlabel("frequency / Hz"); plt.ylabel("PSD / dB/Hz")
+    plt.legend(); plt.show()
+
+
+def plotPoleZero(b: np.ndarray, a: np.ndarray) -> None:
+    """Pole-zero plot of a filter with the unit circle. Prints the largest pole magnitude (< 1 means stable).
+
+    Args:
+        b (np.ndarray): Numerator coefficients.
+        a (np.ndarray): Denominator coefficients.
+    """
+    zeros = np.roots(b)                                           # zeros: roots of the numerator
+    poles = np.roots(a)                                           # poles: roots of the denominator
+    theta = np.linspace(0, 2 * np.pi, 400)
+    plt.plot(np.cos(theta), np.sin(theta), "k--", linewidth=0.8)  # unit circle
+    plt.plot(zeros.real, zeros.imag, "o", fillstyle="none", label="zeros")
+    plt.plot(poles.real, poles.imag, "x", label="poles")
+    plt.axis("equal"); plt.legend()
+    plt.xlabel("real part"); plt.ylabel("imaginary part")
+    plt.show()
+    print("largest pole magnitude:", np.max(np.abs(poles)))

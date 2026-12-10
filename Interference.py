@@ -1,6 +1,5 @@
 import numpy as np
 import scipy.signal as signal
-import scipy.io.wavfile as wav
 
 ## Gradual interference entering an anomaly zone (narrowband noise 6-8 kHz) (assignment text)
 ## White noise, band-pass filtered to 6-8 kHz with an IIR Butterworth filter, saved as a 16-bit wav file.
@@ -66,16 +65,3 @@ def bandPassNoise(noise: np.ndarray, Fs: int = 44100, order: int = 4) -> np.ndar
     b, a = butterBandPass(6000, 8000, order, Fs)
 
     return signal.lfilter(b, a, noise)
-
-
-def saveWav(file_name: str, x: np.ndarray, Fs: int = 44100, peak: float = 0.5) -> None:
-    """Saves x as a 16-bit wav file, scaled to the given peak level (1 = full scale).
-
-    Args:
-        file_name (str): Name of the wav file.
-        x (np.ndarray): Signal.
-        Fs (int, default 44100): Sampling frequency.
-        peak (float, default 0.5): Peak level.
-    """
-    x_out = peak * x / np.max(np.abs(x))
-    wav.write(file_name, Fs, (x_out * 32767).astype(np.int16))
