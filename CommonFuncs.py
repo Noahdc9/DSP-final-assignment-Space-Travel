@@ -270,3 +270,22 @@ def plotPoleZero(b: np.ndarray, a: np.ndarray) -> None:
     plt.xlabel("real part"); plt.ylabel("imaginary part")
     plt.show()
     print("largest pole magnitude:", np.max(np.abs(poles)))
+    
+def plotSpectrogram(x: np.ndarray, Fs: int = 44100, title: str = "", nperseg: int = 1024, f_max: float = 12000) -> None:
+    """Spectrogram of x in dB (Hann window, 50 % overlap).
+
+    Args:
+        x (np.ndarray): Signal.
+        Fs (int, optional): Sampling frequency. Defaults to 44100.
+        title (str, optional): Plot title.
+        nperseg (int, optional): Samples per frame. Defaults to 1024 (about 43 Hz resolution and 23 ms frames at 44.1 kHz).
+        f_max (float, optional): Highest frequency shown in Hz. Defaults to 12000.
+    """
+    f, t, S = signal.spectrogram(x, Fs, nperseg=nperseg, noverlap=nperseg // 2)
+    S_db = 10 * np.log10(S + 1e-12)
+    plt.pcolormesh(t, f, S_db, shading="gouraud", vmin=S_db.max() - 80, vmax=S_db.max())
+    plt.ylim(0, f_max)
+    plt.xlabel("time / s"); plt.ylabel("frequency / Hz")
+    plt.title(title)
+    plt.colorbar(label="power / dB")
+    plt.show()
